@@ -70,7 +70,7 @@ function render(f){const pid=f.dataset.pid,st=f._s||(f._s={w:'Tous',s:'Toutes',g
  if(st.w!=='Tous'){const ls=(OB.liens||[]).filter(l=>l.personne===st.w||l.personne==='Tous');if(ls.length){L=document.createElement('div');L.className='card drv';L.innerHTML=`<strong>Liens Drive utiles pour ${esc(st.w)}</strong><div class="lk">`+ls.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')+'</div>';f.appendChild(L)}}}
 document.querySelectorAll('.flt').forEach(f=>{render(f);
  f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const st=f._s;
-  if(b.dataset.w){st.w=b.dataset.w;st.s='Toutes';f.querySelectorAll('.sub button').forEach(x=>x.classList.toggle('on',x===b))}
+  if(b.dataset.p){st.w=b.dataset.p;st.s='Toutes';f.querySelectorAll('.sub button').forEach(x=>x.classList.toggle('on',x===b))}
   else if(b.dataset.s)st.s=b.dataset.s;
   else if(b.dataset.g){st.g=b.dataset.g;f.querySelectorAll('.grp button').forEach(x=>x.classList.toggle('on',x===b))}
   else return;render(f)})});

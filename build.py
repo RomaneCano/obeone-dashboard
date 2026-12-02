@@ -203,7 +203,7 @@ for i_, r in enumerate(hist):
 OB = {'people': ['Tous'] + list(ROLES), 'roles': ROLES, 'col': COL, 'items': ITEMS, 'sea': SEA, 'src': src, 'conf': conf, 'codes': CODES, 'liens': liens,
       'seances': list(dict.fromkeys(r['seance'] for r in plan)) + ['Ajouts', 'Suivi']}
 def toolbar(pid, intro):
-    btn = ''.join(f'<button data-w="{p}" style="--c:{COL.get(p, "#2dd4bf")}" class="{"on" if i == 0 else ""}">{"Tout le monde" if p == "Tous" else p}</button>' for i, p in enumerate(OB['people']))
+    btn = ''.join(f'<button data-p="{p}" style="--c:{COL.get(p, "#2dd4bf")}" class="{"on" if i == 0 else ""}">{"Tout le monde" if p == "Tous" else p}</button>' for i, p in enumerate(OB['people']))
     return (f'<div class="flt" data-pid="{pid}"><p class="fi">{intro}</p><div class="sub">{btn}</div><div class="chips" data-chips></div>'
             f'<div class="grp"><span>Regrouper par</span><button data-g="s" class="on">séance</button><button data-g="d">date</button><button data-g="q">personne</button></div>'
             f'<div class="cnt" data-cnt></div><div class="lst" data-lst></div></div>')
