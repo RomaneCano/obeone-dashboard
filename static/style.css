@@ -61,3 +61,6 @@ footer{color:var(--mut);font-size:12px;margin:48px 0 8px;text-align:center}
 .subp>.card:first-child>div{max-height:50vh;overflow:auto;padding-right:6px}
 
 .tr .bb i.p{background:#38bdf8}
+.mnum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.mnum>div{min-width:0}
+.mnum small{display:block;line-height:1.25;margin-top:2px}
