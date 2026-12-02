@@ -2,22 +2,35 @@ name: Dashboard
 on:
   push:
     branches: [main]
-    paths: ['data/**', 'static/**', 'build.py', 'docs/logo.svg', 'docs/favicon.svg']
+    paths: ['data/**', 'static/**', 'build.py', 'docs/logo.svg', 'docs/favicon.svg', '.github/workflows/dashboard.yml']
+  schedule:
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
   group: pages
   cancel-in-progress: true
+env:
+  SHEET_ID: 1d9OTTQUxbMMQ8VfHiQCWwqkyfb7JBjlivO5PbjK6ewM
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: pip install openpyxl
+      - name: Récupérer l'Excel du plan (Google Sheets, lien public en lecture)
+        run: |
+          curl -sL --max-time 60 "https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=xlsx" -o /tmp/plan.xlsx || true
+          if [ "$(head -c2 /tmp/plan.xlsx 2>/dev/null)" = "PK" ]; then cp /tmp/plan.xlsx data/plan.xlsx; echo "Excel synchronisé"; else echo "Feuille non accessible : data/plan.xlsx du dépôt utilisé"; fi
       - run: python3 build.py
+      - name: Conserver les dates « fait le »
+        run: |
+          git config user.name "dashboard-bot"; git config user.email "bot@users.noreply.github.com"
+          git add data/dates.json || true
+          git diff --cached --quiet || (git commit -m "Dates des tâches faites" && git push)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
