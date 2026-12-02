@@ -4,6 +4,33 @@ import csv, html, datetime, collections, pathlib, math, json, re
 R = pathlib.Path(__file__).parent
 def rd(n): return list(csv.DictReader(open(R/'data'/n, encoding='utf-8')))
 src, conf, plan, extra, liens = rd('sources.csv'), rd('conformite.csv'), rd('plan.csv'), rd('taches.csv'), rd('liens.csv')
+def merge_xlsx():
+    p = R/'data'/'plan.xlsx'
+    if not p.exists(): return
+    try: import openpyxl
+    except ImportError: print('openpyxl absent : data/plan.xlsx ignoré'); return
+    ok = ('Fait', 'En cours', 'À faire', 'Préparé')
+    wb = openpyxl.load_workbook(p, data_only=True)
+    def table(name):
+        if name not in wb.sheetnames: return []
+        rows = list(wb[name].iter_rows(values_only=True))
+        if not rows: return []
+        h = [str(c or '').strip() for c in rows[0]]
+        return [{h[i]: ('' if v is None else str(v).strip()) for i, v in enumerate(r) if i < len(h)} for r in rows[1:] if any(r)]
+    idx = {(r['seance'], r['action'].strip()): r for r in plan}
+    for t in table('Plan'):
+        r = idx.get((t.get('Séance', ''), t.get('Action concrète', '')))
+        if r and t.get('Statut') in ok:
+            r['statut'] = t['Statut']
+            if t.get('Résultat constaté'): r['resultat'] = t['Résultat constaté']
+    ex = {(r['personne'], r['tache'].strip()): r for r in extra}
+    for t in table('Tâches'):
+        k = (t.get('Personne', ''), t.get('Tâche', ''))
+        if not k[1]: continue
+        st = t.get('Statut') if t.get('Statut') in ok else 'À faire'
+        if k in ex: ex[k]['statut'] = st; ex[k]['note'] = t.get('Note', ex[k]['note'])
+        else: extra.append({'personne': k[0], 'tache': k[1], 'statut': st, 'note': t.get('Note', '')})
+merge_xlsx()
 beone = {r['indicateur']: r for r in rd('beone.csv')}
 e = html.escape
 
@@ -45,9 +72,9 @@ tl = ''
 for s in seances:
     rs = [r for r in plan if r['seance'] == s]; t = len(rs)
     f_, p_, c_, a_ = (sum(r['statut'] == k for r in rs) for k in ('Fait', 'Préparé', 'En cours', 'À faire'))
-    tl += (f'<div class="tr"><span>{e(s)}</span><div class="bb"><i class="f" data-w="{f_/t*100:.1f}"></i><i class="p" data-w="{p_/t*100:.1f}"></i><i class="c" data-w="{c_/t*100:.1f}"></i><i class="t" data-w="{a_/t*100:.1f}"></i></div><b>{f_}/{t}</b></div>')
+    tl += (f'<div class="tr" data-s="{e(s)}"><span>{e(s)}</span><div class="bb"><i class="f" data-w="{f_/t*100:.1f}"></i><i class="p" data-w="{p_/t*100:.1f}"></i><i class="c" data-w="{c_/t*100:.1f}"></i><i class="t" data-w="{a_/t*100:.1f}"></i></div><b>{f_}/{t}</b></div>')
 lines = [f'{na} actions planifiées sur 6 séances, la préparation et la soutenance.',
-         f'{fait} actions faites, {prep} préparées (rédigées, acte humain restant), {cours} en cours, {afaire} à faire.',
+         f'{fait} actions faites, {cours} en cours, {afaire} à faire.' + (f' {prep} préparées.' if prep else ''),
          f'{n} sources réunies dans notre bibliothèque Zotero.',
          f'{ouverts} points de conformité restent ouverts dans BeONE.',
          'Notre question : relier un cas humain à un aliment sans exposer personne.']
@@ -58,7 +85,7 @@ for r in [r for r in conf if r['statut'] in ('Absent', 'Ouvert')]:
 resume = f'''<div class="story"><div class="card"><div class="type" id="type" data-l='{json.dumps(lines, ensure_ascii=False)}'></div></div>
 <div class="card"><strong>Ce que notre analyse a relevé</strong><div class="find" style="margin-top:12px">{finds}</div><div class="dots">{dots}</div></div></div>
 <div class="grid k" style="margin-top:14px">
-<div class="card kpi tilt"><b data-n="{pct}" data-s="%">0%</b><span>du plan réalisé ({fait} actions sur {na})</span></div>
+<div class="card kpi tilt"><b id="k-pct" data-n="{pct}" data-s="%">0%</b><span id="k-pcts">du plan réalisé ({fait} actions sur {na})</span></div>
 <div class="card kpi tilt"><b data-n="{n}">0</b><span>sources dans Zotero ({proj} issues du projet)</span></div>
 <div class="card kpi tilt"><b data-n="{len(ROLES)}">0</b><span>membres, cinq expertises</span></div>
 <div class="card kpi r tilt"><b data-n="{ouverts}">0</b><span>points de conformité ouverts</span></div>
@@ -118,24 +145,6 @@ SEA = {}
 for s in seances:
     if s.startswith('S'):
         SEA[s] = next((l['url'] for l in liens if l['label'].startswith('Séance ' + s[1:] + ' :') and 'drive/folders' in l['url']), '')
-def tasks_for(m):
-    out = []
-    for i, r in enumerate(plan):
-        if r['statut'] == 'Fait': continue
-        mine = m in who(r['qui']); team = any(r['qui'].startswith(t) for t in TEAM) and not mine
-        if m == 'Tous':
-            if team: out.append((f'p{i}', r, 'équipe'))
-        elif mine or team:
-            out.append((f'p{i}', r, 'équipe' if team else 'perso'))
-    return out
-def task_html(k, r, tag):
-    l = SEA.get(r['seance'], '')
-    link = f' · <a href="{l}" target="_blank" rel="noopener" style="color:var(--sky)">dossier de la séance</a>' if l else ''
-    c = 'ko' if r['statut'] == 'À faire' else ('info' if r['statut'] == 'Préparé' else 'warn')
-    return (f'<div class="task"><input type="checkbox" data-k="{k}"><div><div class="tt"><span class="tag">{e(r["seance"])}</span>{e(r["action"])}</div>'
-            f'<small>{e(r["resultat"])}{link}</small></div><span class="chip {c}">{e(r["statut"])}</span></div>')
-def extra_html(m):
-    return ''.join(f'<div class="task"><input type="checkbox" data-k="x{i}"><div><div class="tt"><span class="tag">ajout</span>{e(r["tache"])}</div><small>{e(r["note"])}</small></div><span class="chip ko">{e(r["statut"])}</span></div>' for i, r in enumerate(extra) if r['personne'] == m)
 def links_html(m):
     cats = collections.OrderedDict()
     for l in liens:
@@ -145,15 +154,22 @@ people = ['Tous'] + list(ROLES)
 btn = ''.join(f'<button data-s="{p}" style="--c:{COL.get(p,"#2dd4bf")}" class="{"on" if i==0 else ""}">{"Équipe" if p=="Tous" else p}</button>' for i, p in enumerate(people))
 subs = ''
 for i, p in enumerate(people):
-    ts = tasks_for(p); body = ''.join(task_html(*t) for t in ts) + extra_html(p)
-    cnt = len(ts) + sum(1 for r in extra if r['personne'] == p)
     titre = "Actions pour toute l'équipe" if p == 'Tous' else f'{p} : {ROLES[p]}'
-    vide = "<small>Rien d'ouvert.</small>"
-    head = f'<div class="card"><strong>{titre}</strong> <span style="color:var(--mut);font-size:13px">({cnt} à traiter)</span><div style="margin-top:8px">{body or vide}</div></div>'
+    head = f'<div class="card"><strong>{titre}</strong> <span class="cn" style="color:var(--mut);font-size:13px"></span><div class="tb" style="margin-top:8px"></div></div>'
     if p != 'Tous':
         head += f'<div class="card" style="margin-top:14px"><strong>Liens Drive utiles pour {p}</strong>{links_html(p)}{links_html("Tous")}</div>'
-    subs += f'<div class="subp {"on" if i==0 else ""}" id="s-{p}">{head}</div>'
-afaire_p = f"<p style=\"color:var(--mut);margin:6px 0 0\">Tirées automatiquement du plan : tout ce qui n'est pas « Fait ». « Préparé » : le document est rédigé, il reste l'acte humain (débat, oral, validation), qui n'est pas compté comme fait. Les cases se cochent sur cet appareil seulement.</p><div class=\"sub\">{btn}</div>{subs}"
+    subs += f'<div class="subp {"on" if i==0 else ""}" id="s-{p}" data-p="{p}">{head}</div>'
+OB = {'people': people, 'roles': ROLES,
+      'plan': [{'k': f'p{i}', 's': r['seance'], 'q': r['qui'], 'a': r['action'], 'r': r['resultat'], 'st': r['statut'], 'm': who(r['qui']), 'team': any(r['qui'].startswith(t) for t in TEAM), 'c': r['creneau'], 'pr': r['production']} for i, r in enumerate(plan)],
+      'extra': [{'k': f'x{i}', 'p': r['personne'], 't': r['tache'], 'st': r['statut'], 'n': r['note']} for i, r in enumerate(extra)],
+      'sea': SEA, 'seances': list(dict.fromkeys(r['seance'] for r in plan))}
+sync = ('<div class="card sync"><strong>Synchroniser avec l\'Excel du plan</strong>'
+        '<p style="color:var(--mut);margin:6px 0 10px;font-size:14px">Les statuts (Fait, En cours, À faire) viennent de l\'Excel du plan, onglets « Plan » et « Tâches ». '
+        'Importez l\'Excel pour mettre à jour cette page tout de suite, ou changez un statut ici puis exportez l\'Excel. '
+        'Pour mettre à jour la page de toute l\'équipe, déposez le fichier dans le dossier data du dépôt GitHub sous le nom plan.xlsx.</p>'
+        '<div class="sbtn"><button id="xl-in">Importer l\'Excel</button><button id="xl-out">Exporter vers Excel</button><button id="xl-reset">Revenir à la version publiée</button><span id="xl-msg" role="status"></span></div>'
+        '<input type="file" id="xl-file" accept=".xlsx,.xls,.csv" hidden></div>')
+afaire_p = f"{sync}<p style=\"color:var(--mut);margin:12px 0 0\">Tirées du plan : tout ce qui n'est pas « Fait ». Le statut se change dans la liste de chaque tâche et reste sur cet appareil jusqu'à l'import ou l'export.</p><div class=\"sub\">{btn}</div>{subs}"
 
 # ---------- DRIVE ----------
 cats = collections.OrderedDict()
@@ -161,9 +177,10 @@ for l in liens:
     if l['personne'] == 'Tous': cats.setdefault(l['categorie'], []).append(l)
 drive_p = '<div class="grid two">' + ''.join(f'<div class="card"><strong>{e(c)}</strong><div class="lk">' + ''.join(f'<a href="{e(l["url"])}" target="_blank" rel="noopener">{e(l["label"])}</a>' for l in ls) + '</div></div>' for c, ls in cats.items()) + '</div>'
 
+OBJ = json.dumps(OB, ensure_ascii=False).replace('</', '<\\/')
 logo = (R/'docs'/'logo.svg').read_text(encoding='utf-8')
 now = datetime.datetime.now(datetime.timezone.utc).strftime('%d/%m/%Y à %H:%M UTC')
-nopen = sum(1 for r in plan if r['statut'] != 'Fait') + len(extra)
+nopen = sum(1 for r in plan if r['statut'] != 'Fait') + sum(1 for r in extra if r['statut'] != 'Fait')
 TABS = [('resume', 'Résumé', resume), ('equipe', 'Équipe', equipe), ('biblio', 'Bibliothèque', biblio), ('beone', 'Données BeONE', beone_p),
         ('conf', 'Conformité', conf_p), ('afaire', f'À faire ({nopen})', afaire_p), ('drive', 'Liens Drive', drive_p)]
 nav = ''.join(f'<button data-t="{i}">{t}</button>' for i, t, _ in TABS)
@@ -173,6 +190,6 @@ page = f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name
 <title>O.BeOne != CannotBe, dashboard</title><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b1220"><style>{css}</style></head><body><canvas id="bg"></canvas>
 <main><div class="hdr">{logo}<div><div class="live"><i></i>Mis à jour le {now}</div><h1>Relier un cas humain à un aliment, sans exposer personne</h1></div></div></main>
 <div class="tabs">{nav}</div>
-<main>{panels}<footer>Généré le {now} depuis data/*.csv. Chaque modification d'un CSV relance la génération.</footer></main><script>{js}</script></body></html>'''
+<script>window.OB={OBJ}</script><main>{panels}<footer>Généré le {now} depuis data/*.csv. Chaque modification d'un CSV relance la génération.</footer></main><script>{js}</script></body></html>'''
 (R/'docs'/'index.html').write_text(page, encoding='utf-8')
 print('ok', n, 'sources', na, 'actions')

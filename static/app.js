@@ -38,3 +38,49 @@ const ap=()=>{const s=q.value.toLowerCase();rows.forEach(r=>r.style.display=((cu
 // tilt léger
 $$('.tilt').forEach(c=>{c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${px*6}deg) rotateX(${-py*6}deg)`});c.addEventListener('mouseleave',()=>c.style.transform='')});
 show(location.hash.slice(1)||'resume');
+// ---- tâches dynamiques + synchronisation Excel ----
+(()=>{const OB=window.OB;if(!OB)return;const OKS=['Fait','En cours','À faire','Préparé'];
+const K='ob_st2';let ov={};try{ov=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(ov))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const st=(o)=>ov[o.k]||o.st;
+const chip=s=>s==='À faire'?'ko':s==='Préparé'?'info':s==='Fait'?'ok':'warn';
+function counts(){const c={'Fait':0,'En cours':0,'À faire':0,'Préparé':0};OB.plan.forEach(p=>{c[st(p)]=(c[st(p)]||0)+1});return c}
+function row(o,tag,title,note,link){const s=st(o);const opts=['À faire','En cours','Fait'].map(x=>`<option${x===s?' selected':''}>${x}</option>`).join('');
+return `<div class="task${s==='Fait'?' done':''}"><div><div class="tt"><span class="tag">${esc(tag)}</span>${esc(title)}</div><small>${esc(note||'')}${link?` · <a href="${esc(link)}" target="_blank" rel="noopener" style="color:var(--sky)">dossier de la séance</a>`:''}</small></div><select class="stsel ${chip(s)}" data-k="${o.k}" aria-label="Statut">${opts}</select></div>`}
+function visible(o,m){if(o.p!==undefined)return o.p===m;if(m==='Tous')return o.team&&!o.m.length;return o.m.includes(m)||(o.team&&!o.m.length)}
+function render(){
+ let open=0;
+ document.querySelectorAll('.subp').forEach(sp=>{const m=sp.dataset.p;let h='',n=0;
+  OB.plan.forEach(p=>{if(!visible(p,m))return;const s=st(p);if(s==='Fait'&&!ov[p.k])return;const own=p.m.includes(m);h+=row(p,p.s+(own||m==='Tous'?'':' · équipe'),p.a,p.r,OB.sea[p.s]);if(s!=='Fait')n++});
+  OB.extra.forEach(x=>{if(!visible(x,m))return;const s=st(x);if(s==='Fait'&&!ov[x.k])return;h+=row(x,'ajout',x.t,x.n);if(s!=='Fait')n++});
+  sp.querySelector('.tb').innerHTML=h||'<small>Rien d\'ouvert.</small>';sp.querySelector('.cn').textContent=`(${n} à traiter)`});
+ OB.plan.forEach(p=>{if(st(p)!=='Fait')open++});OB.extra.forEach(x=>{if(st(x)!=='Fait')open++});
+ const tb=document.querySelector('.tabs button[data-t="afaire"]');if(tb)tb.textContent=`À faire (${open})`;
+ const c=counts(),na=OB.plan.length,pct=Math.round(c['Fait']/na*100);
+ const kp=document.getElementById('k-pct');if(kp){kp.dataset.n=pct;kp.textContent=pct+'%'}
+ const ks=document.getElementById('k-pcts');if(ks)ks.textContent=`du plan réalisé (${c['Fait']} actions sur ${na})`;
+ document.querySelectorAll('.tr').forEach(t=>{const s=t.dataset.s,rs=OB.plan.filter(p=>p.s===s),T=rs.length,n=k=>rs.filter(p=>st(p)===k).length;
+  const w=[['f','Fait'],['p','Préparé'],['c','En cours'],['t','À faire']];w.forEach(([cl,k])=>{const i=t.querySelector('i.'+cl);if(i){i.dataset.w=(n(k)/T*100).toFixed(1);i.style.width=i.dataset.w+'%'}});t.querySelector('b').textContent=`${n('Fait')}/${T}`});
+ const ty=document.getElementById('type');if(ty){const l=JSON.parse(ty.dataset.l);l[1]=`${c['Fait']} actions faites, ${c['En cours']} en cours, ${c['À faire']} à faire.`+(c['Préparé']?` ${c['Préparé']} préparées.`:'');ty.dataset.l=JSON.stringify(l)}
+}
+document.addEventListener('change',e=>{const s=e.target.closest('.stsel');if(!s)return;const k=s.dataset.k,o=OB.plan.find(p=>p.k===k)||OB.extra.find(x=>x.k===k);ov[k]=s.value;if(o&&o.st===s.value)delete ov[k];save();render();msg('Statut modifié sur cet appareil. Exportez l\'Excel pour le conserver.')});
+function msg(t){const m=document.getElementById('xl-msg');if(m)m.textContent=t}
+function lib(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Bibliothèque Excel non chargée'));document.head.appendChild(s)})}
+const norm=s=>String(s||'').trim();
+function stat(v){v=norm(v);const m=OKS.find(x=>x.toLowerCase()===v.toLowerCase());return m||null}
+document.getElementById('xl-in').onclick=()=>document.getElementById('xl-file').click();
+document.getElementById('xl-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await lib();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+ let nP=0,nX=0,added=0;const P=wb.Sheets['Plan'],X=wb.Sheets['Tâches'];
+ if(P)XLSX.utils.sheet_to_json(P,{defval:''}).forEach(r=>{const o=OB.plan.find(p=>p.s===norm(r['Séance'])&&p.a.trim()===norm(r['Action concrète']));const s=stat(r['Statut']);if(o&&s){if(s!==o.st)ov[o.k]=s;else delete ov[o.k];nP++}});
+ if(X)XLSX.utils.sheet_to_json(X,{defval:''}).forEach(r=>{const t=norm(r['Tâche']);if(!t)return;let o=OB.extra.find(x=>x.t.trim()===t&&x.p===norm(r['Personne']));const s=stat(r['Statut'])||'À faire';
+  if(!o){o={k:'x'+OB.extra.length,p:norm(r['Personne'])||'Tous',t,st:'À faire',n:norm(r['Note'])};OB.extra.push(o);added++}if(s!==o.st)ov[o.k]=s;else delete ov[o.k];nX++});
+ save();render();msg(`Import terminé : ${nP} actions du plan et ${nX} tâches lues${added?`, ${added} nouvelle(s)`:''}.`)}catch(err){msg('Import impossible : '+err.message)}e.target.value=''};
+document.getElementById('xl-out').onclick=async()=>{try{await lib();const wb=XLSX.utils.book_new();
+ const P=OB.plan.map(p=>({'Séance':p.s,'Créneau (min)':p.c,'Qui':p.q,'Action concrète':p.a,'Production':p.pr,'Statut':st(p),'Résultat constaté':p.r}));
+ const X=OB.extra.map(x=>({'Personne':x.p,'Tâche':x.t,'Statut':st(x),'Note':x.n}));
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P),'Plan');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(X),'Tâches');
+ XLSX.writeFile(wb,'plan_BeONE_statuts.xlsx');msg('Fichier exporté. Pour publier ces statuts, déposez-le dans data/plan.xlsx du dépôt.')}catch(err){msg('Export impossible : '+err.message)}};
+document.getElementById('xl-reset').onclick=()=>{ov={};save();render();msg('Retour à la version publiée.')};
+render();
+})();
