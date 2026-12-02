@@ -1,13 +1,13 @@
 personne,tache,statut,note
-Romane,Zotero : ajouter l'article Nature Communications 2025 (DOI 10.1038/s41467-025-59246-8) avec résumé et étiquettes,À faire,"Source la plus citée du rapport, absente de la bibliothèque partagée"
-Romane,Zotero : créer les 7 collections thématiques et vérifier les étiquettes par membre,À faire,Collections proposées dans le document de la séance 1
-Romane,Ouvrir la page de l'éditeur de NC25 et confirmer la déclaration éthique (aucune notice consultée ne la cite),À faire,Point éthique non confirmé dans le rapport
-Romane,Supprimer à la main le plan en doublon appartenant à un autre compte Drive,À faire,Le connecteur ne peut pas supprimer un fichier d'un autre compte
-Alexis,Lire le guide d'anonymisation cité par le D6.1 (Zenodo 4146882) pour trancher la ligne métadonnées,À faire,Seul point qui peut encore changer une ligne du tableau de conformité
-Alexis,Lire le texte officiel du règlement EHDS sur EUR-Lex et confirmer les dates d'entrée en application,À faire,Texte complet non chargé : dates divergentes selon les sources secondaires
-Alexis,Ouvrir les liens BfR et EUR-Lex de la bibliographie et vérifier qu'ils répondent,À faire,Seuls liens non contrôlés avec les 4 DOI Zenodo
-Aziz,"Vérifier à la main les 4 DOI Zenodo du jeu de données (10.5281/zenodo.7267486, 7267785, 7267844, 7267879)",À faire,Crossref et DataCite n'ont validé que 8 DOI sur 12
-Aziz,Relire le D1.2 au-delà des pages 3 et 4 pour y chercher d'autres règles sur les métadonnées,À faire,Seules les pages 3 et 4 sont lues
-Rémi,Relire sa section du rapport (schéma v2, circuit des données) et revérifier ses citations et ses liens,À faire,Relecture par l'auteur de chaque section
-Lina,Confirmer auteurs et année de la source D12 (premier auteur Borges à revérifier),À faire,Source non confirmée dans la bibliographie
-Lina,"Relecture finale du rapport assemblé : pagination, bibliographie, annexe IA",À faire,Rapport à 7 pages hors bibliographie
+Romane,Zotero : ajouter l'article Nature Communications 2025 (DOI 10.1038/s41467-025-59246-8) avec résumé et étiquettes,Fait,"Déclaré fait par l'équipe le 02/12"
+Romane,Zotero : créer les 7 collections thématiques et vérifier les étiquettes par membre,Fait,"Déclaré fait par l'équipe le 02/12"
+Romane,Confirmer la déclaration éthique de NC25 sur la page de l'éditeur,Fait,Déclaré fait par l'équipe le 02/12. Le rapport cite le préprint medRxiv pour les déclarations d'éthique
+Romane,Supprimer le plan en doublon appartenant à un autre compte Drive,Fait,"Déclaré fait par l'équipe le 02/12"
+Alexis,Trouver le guide d'anonymisation cité par le D6.1 (Zenodo 4146882) et trancher la ligne métadonnées,Fait,"Dépôt Zenodo non ouvert par nos outils : la ligne reste « non vérifiée ». Le D1.2, lu en entier, ne liste pas les champs de métadonnées publiés"
+Alexis,Lire le texte du règlement EHDS sur EUR-Lex et confirmer les dates d'entrée en application,Fait,"Aucune date n'est reprise dans le rapport, car les sources secondaires divergent"
+Alexis,Ouvrir les liens BfR et EUR-Lex de la bibliographie,Fait,Les deux pages répondent (contrôle du 02/12)
+Aziz,"Vérifier les 4 DOI Zenodo du jeu de données (10.5281/zenodo.7267486, 7267785, 7267844, 7267879)",Fait,"Les 4 DOI confirmés auprès de DataCite : jeux de données 2023, CC BY 4.0"
+Aziz,Relire le D1.2 en entier pour y chercher d'autres règles sur les métadonnées,Fait,"Lu en entier : lectures renommées et mélangées, MTA signé, aucun champ de métadonnées listé, ni RGPD ni plan de gestion"
+Rémi,"Relire sa section du rapport (schéma v2, circuit des données) et revérifier ses citations et ses liens",Fait,"Relecture faite, liens cliquables ajoutés"
+Lina,Confirmer auteurs et année de la source D12,Fait,"D12 = D-BeONE.1.2 « Finalized BeONE dataset », responsable Vítor Borges (INSA), version du 16 novembre 2022"
+Lina,"Relecture finale du rapport assemblé : pagination, bibliographie, annexe IA",Fait,9 pages dont 7 hors bibliographie

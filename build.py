@@ -132,7 +132,7 @@ for m in ROLES:
 equipe = f'<p style="color:var(--mut);margin:6px 0 14px">Actions nominatives du plan (les actions « Tous » ne sont comptées pour personne). Sources suivies : répartition proposée, à valider.</p><div class="grid five">{members}</div>'
 
 # ---------- BIBLIOTHÈQUE ----------
-rows_s = ''.join(f'<tr class="go" data-o="s:{e(r["titre"])}" data-m="{e(r["referent"])}"><td>{e(r["titre"])}</td><td>{e(r["auteurs"])}</td><td>{e(r["annee"])}</td><td>{e(r["type"])}</td><td>{e(r["theme"])}</td><td>{"●" if r["publication_projet"]=="oui" else ""}</td><td><span class="dot" style="background:{COL.get(r["referent"],"#888")}"></span>{e(r["referent"])}</td></tr>' for r in src)
+rows_s = ''.join(f'<tr class="go" data-o="s:{e(r["titre"])}" data-m="{e(r["referent"])}"><td>{e(r["titre"])}{" <a class=ext href=" + chr(34) + e(r["url"]) + chr(34) + " target=_blank rel=noopener title=Ouvrir>↗</a>" if r.get("url") else ""}</td><td>{e(r["auteurs"])}</td><td>{e(r["annee"])}</td><td>{e(r["type"])}</td><td>{e(r["theme"])}</td><td>{"●" if r["publication_projet"]=="oui" else ""}</td><td><span class="dot" style="background:{COL.get(r["referent"],"#888")}"></span>{e(r["referent"])}</td></tr>' for r in src)
 biblio = f'''<div class="grid two"><div class="card"><strong>Répartition par thème</strong><br><br>{donut(th)}</div>
 <div class="card"><strong>Origine des sources</strong><div style="margin-top:16px;display:grid;gap:16px">{ring(round(proj/n*100), '#38bdf8', 'Issues du projet', f'{proj} sur {n} publiées par BeONE')}{ring(round(len(th)/12*100), '#2dd4bf', 'Thèmes couverts', f'{len(th)} thèmes dans la bibliothèque')}</div></div></div>
 <div class="card" style="margin-top:14px"><div class="tools" id="f"><input id="q" placeholder="Rechercher une source…"></div><div class="tw" style="max-height:48vh;overflow:auto"><table id="t"><thead><tr><th>Titre</th><th>Auteurs</th><th>Année</th><th>Type</th><th>Thème</th><th>Projet</th><th>Référent proposé</th></tr></thead><tbody>{rows_s}</tbody></table></div></div>'''
@@ -185,44 +185,33 @@ for i, p in enumerate(people):
     if p != 'Tous':
         head += f'<div class="card" style="margin-top:14px"><strong>Liens Drive utiles pour {p}</strong>{links_html(p)}{links_html("Tous")}</div>'
     subs += f'<div class="subp {"on" if i==0 else ""}" id="s-{p}" data-p="{p}">{head}</div>'
-OB = {'people': people, 'roles': ROLES,
-      'plan': [{'k': f'p{i}', 's': r['seance'], 'q': r['qui'], 'a': r['action'], 'r': r['resultat'], 'st': r['statut'], 'm': who(r['qui']), 'team': any(r['qui'].startswith(t) for t in TEAM), 'c': r['creneau'], 'pr': r['production'], 'f': r.get('fait_le', ''), 'd': r.get('depart', ''), 'cr': r.get('critere', '')} for i, r in enumerate(plan)],
-      'extra': [{'k': f'x{i}', 'p': r['personne'], 't': r['tache'], 'st': r['statut'], 'n': r['note']} for i, r in enumerate(extra)],
-      'sea': SEA, 'src': src, 'conf': conf, 'hist': hist, 'liens': [l for l in liens if l['personne'] == 'Tous'], 'seances': list(dict.fromkeys(r['seance'] for r in plan))}
-sync = ('<div class="card sync"><strong>Synchroniser avec l\'Excel du plan</strong>'
-        '<p style="color:var(--mut);margin:6px 0 10px;font-size:14px">Les statuts (Fait, En cours, À faire) viennent de l\'Excel du plan, onglets « Plan » et « Tâches ». '
-        'Importez l\'Excel pour mettre à jour cette page tout de suite, ou changez un statut ici puis exportez l\'Excel. '
-        'Pour mettre à jour la page de toute l\'équipe, déposez le fichier dans le dossier data du dépôt GitHub sous le nom plan.xlsx.</p>'
-        '<div class="sbtn"><button id="xl-in">Importer l\'Excel</button><button id="xl-out">Exporter vers Excel</button><button id="xl-reset">Revenir à la version publiée</button><span id="xl-msg" role="status"></span></div>'
-        '<input type="file" id="xl-file" accept=".xlsx,.xls,.csv" hidden></div>')
-afaire_p = f"{sync}<p style=\"color:var(--mut);margin:12px 0 0\">Tirées du plan : tout ce qui n'est pas « Fait ». Le statut se change dans la liste de chaque tâche et reste sur cet appareil jusqu'à l'import ou l'export.</p><div class=\"sub\">{btn}</div>{subs}"
-
-# ---------- HISTORIQUE ----------
-JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
-MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
-ev = []
-for r in plan:
-    if r['statut'] == 'Fait':
-        ev.append((r.get('fait_le') or '', r['qui'], r['seance'], r['action'], r['resultat'], 'p:p%d' % plan.index(r)))
-for hi, r in enumerate(hist): ev.append((r['quand'], r['qui'], r['contexte'], r['fait'], '', 'h:%d' % hi))
-for r in extra:
-    if r['statut'] == 'Fait': ev.append((r.get('fait_le', ''), r['personne'], 'ajout', r['tache'], r['note'], 'x:x%d' % extra.index(r)))
-bydate = collections.defaultdict(list)
-for x in ev: bydate[x[0][:10] or 'inconnue'].append(x)
-def jour(d):
-    if d == 'inconnue': return 'Date non renseignée'
-    dt = datetime.date.fromisoformat(d); return f'{JOURS[dt.weekday()].capitalize()} {dt.day} {MOIS[dt.month-1]} {dt.year}'
-hb = ''
-for d in sorted(bydate, reverse=True):
-    items = sorted(bydate[d], key=lambda x: x[0], reverse=True)
-    lines = ''
-    for q, qui, ctx, act, res, o_ in items:
-        heure = q[11:16] if len(q) > 10 else ''
-        lines += (f'<div class="task go" data-o="{o_}"><div><div class="tt"><span class="tag">{e(ctx)}</span>{e(act)}</div>'
-                  f'<small>{e(qui)}{" · " + e(heure) if heure else ""}{" · " + e(res) if res else ""}</small></div><span class="chip ok">Fait</span></div>')
-    hb += f'<div class="card" style="margin-top:14px"><strong>{jour(d)}</strong> <span style="color:var(--mut);font-size:13px">({len(items)} fait{"s" if len(items) > 1 else ""})</span><div style="margin-top:8px">{lines}</div></div>'
-hist_p = (f'<p style="color:var(--mut);margin:6px 0 0">{len(ev)} éléments faits, du plus récent au plus ancien. La date est celle de l\'enregistrement dans le dashboard : '
-          'le 25 novembre regroupe tout ce qui était déjà fait à la première mise en ligne. Les dates à renseigner se saisissent dans la colonne « Fait le » de l\'Excel du plan.</p>' + hb)
+CODES = {'D1.3': 'https://doi.org/10.5281/zenodo.7445805', 'D1.2': 'https://www.openagrar.de/servlets/MCRFileNodeServlet/openagrar_derivate_00051812/D-BeONE.1.2_v2.pdf',
+         'D6.1': 'https://doi.org/10.5281/zenodo.5497853', 'DMP': 'https://doi.org/10.5281/zenodo.5497853', 'NC25': 'https://doi.org/10.1038/s41467-025-59246-8',
+         'R23': 'https://doi.org/10.1186/s13073-023-01196-1', 'L23': 'https://doi.org/10.3389/fvets.2023.1081611', 'ZEN': 'https://doi.org/10.5281/zenodo.7267486',
+         'BfR': 'https://www.bfr.bund.de/en/project/building-integrative-tools-for-onehealth-surveillance/', 'RGPD': 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
+         'EHDS': 'https://eur-lex.europa.eu/eli/reg/2025/327/oj', 'Zotero': '', 'Crossref': 'https://www.crossref.org', 'DataCite': 'https://datacite.org'}
+ITEMS = []
+for i_, r in enumerate(plan):
+    ITEMS.append({'k': f'p{i_}', 't': 'p', 's': r['seance'], 'q': r['qui'], 'm': who(r['qui']), 'team': any(r['qui'].startswith(t) for t in TEAM), 'a': r['action'], 'r': r['resultat'], 'st': r['statut'],
+                  'f': r.get('fait_le', ''), 'c': r['creneau'], 'pr': r['production'], 'd': r.get('depart', ''), 'cr': r.get('critere', '')})
+for i_, r in enumerate(extra):
+    ITEMS.append({'k': f'x{i_}', 't': 'x', 's': 'Ajouts', 'q': r['personne'], 'm': who(r['personne']), 'team': r['personne'] not in ROLES, 'a': r['tache'], 'r': r['note'], 'st': r['statut'],
+                  'f': r.get('fait_le', ''), 'c': '', 'pr': '', 'd': '', 'cr': ''})
+for i_, r in enumerate(hist):
+    ITEMS.append({'k': f'h{i_}', 't': 'h', 's': 'Suivi', 'q': r['qui'], 'm': who(r['qui']), 'team': r['qui'] not in ROLES, 'a': r['fait'], 'r': r['contexte'], 'st': 'Fait',
+                  'f': r['quand'], 'c': '', 'pr': '', 'd': '', 'cr': ''})
+OB = {'people': ['Tous'] + list(ROLES), 'roles': ROLES, 'col': COL, 'items': ITEMS, 'sea': SEA, 'src': src, 'conf': conf, 'codes': CODES, 'liens': liens,
+      'seances': list(dict.fromkeys(r['seance'] for r in plan)) + ['Ajouts', 'Suivi']}
+def toolbar(pid, intro):
+    btn = ''.join(f'<button data-w="{p}" style="--c:{COL.get(p, "#2dd4bf")}" class="{"on" if i == 0 else ""}">{"Tout le monde" if p == "Tous" else p}</button>' for i, p in enumerate(OB['people']))
+    return (f'<div class="flt" data-pid="{pid}"><p class="fi">{intro}</p><div class="sub">{btn}</div><div class="chips" data-chips></div>'
+            f'<div class="grp"><span>Regrouper par</span><button data-g="s" class="on">séance</button><button data-g="d">date</button><button data-g="q">personne</button></div>'
+            f'<div class="cnt" data-cnt></div><div class="lst" data-lst></div></div>')
+afaire_p = toolbar('open', "Ce qu'il reste à faire, par personne et par séance. Les statuts viennent de l'Excel du plan sur le Drive, relu toutes les 5 minutes : rien à saisir ici.")
+hist_p = toolbar('done', "Tout ce qui est fait : qui l'a fait, dans quelle séance et quand. Les dates sont celles de l'enregistrement dans le dashboard ; le 25 novembre regroupe ce qui était déjà fait à la première mise en ligne.")
+nopen = sum(1 for x in ITEMS if x['t'] != 'h' and x['st'] != 'Fait')
+ndone = sum(1 for x in ITEMS if x['st'] == 'Fait')
+OBJ = json.dumps(OB, ensure_ascii=False).replace('</', '<\\/')
 
 # ---------- DRIVE ----------
 cats = collections.OrderedDict()
@@ -230,12 +219,10 @@ for l in liens:
     if l['personne'] == 'Tous': cats.setdefault(l['categorie'], []).append(l)
 drive_p = '<div class="grid two">' + ''.join(f'<div class="card"><strong>{e(c)}</strong><div class="lk">' + ''.join(f'<a href="{e(l["url"])}" target="_blank" rel="noopener">{e(l["label"])}</a>' for l in ls) + '</div></div>' for c, ls in cats.items()) + '</div>'
 
-OBJ = json.dumps(OB, ensure_ascii=False).replace('</', '<\\/')
 logo = (R/'docs'/'logo.svg').read_text(encoding='utf-8')
 now = datetime.datetime.now(datetime.timezone.utc).strftime('%d/%m/%Y à %H:%M UTC')
-nopen = sum(1 for r in plan if r['statut'] != 'Fait') + sum(1 for r in extra if r['statut'] != 'Fait')
 TABS = [('resume', 'Résumé', resume), ('equipe', 'Équipe', equipe), ('biblio', 'Bibliothèque', biblio), ('beone', 'Données BeONE', beone_p),
-        ('conf', 'Conformité', conf_p), ('afaire', f'À faire ({nopen})', afaire_p), ('histo', f'Historique ({len(ev)})', hist_p), ('drive', 'Liens Drive', drive_p)]
+        ('conf', 'Conformité', conf_p), ('afaire', f'À faire ({nopen})', afaire_p), ('histo', f'Historique ({ndone})', hist_p), ('drive', 'Liens Drive', drive_p)]
 nav = ''.join(f'<button data-t="{i}">{t}</button>' for i, t, _ in TABS)
 panels = ''.join(f'<section class="panel" id="p-{i}">{b}</section>' for i, _, b in TABS)
 css = (R/'static'/'style.css').read_text(encoding='utf-8'); js = (R/'static'/'app.js').read_text(encoding='utf-8')

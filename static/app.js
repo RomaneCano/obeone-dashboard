@@ -38,77 +38,61 @@ const ap=()=>{const s=q.value.toLowerCase();rows.forEach(r=>r.style.display=((cu
 // tilt léger
 $$('.tilt').forEach(c=>{c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;c.style.transform=`perspective(700px) rotateY(${px*6}deg) rotateX(${-py*6}deg)`});c.addEventListener('mouseleave',()=>c.style.transform='')});
 show(location.hash.slice(1)||'resume');
-// ---- tâches dynamiques + synchronisation Excel ----
-(()=>{const OB=window.OB;if(!OB)return;const OKS=['Fait','En cours','À faire','Préparé'];
-const K='ob_st2';let ov={};try{ov=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(ov))}catch(e){}};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const st=(o)=>ov[o.k]||o.st;
-const chip=s=>s==='À faire'?'ko':s==='Préparé'?'info':s==='Fait'?'ok':'warn';
-function counts(){const c={'Fait':0,'En cours':0,'À faire':0,'Préparé':0};OB.plan.forEach(p=>{c[st(p)]=(c[st(p)]||0)+1});return c}
-function row(o,tag,title,note,link){const s=st(o);const opts=['À faire','En cours','Fait'].map(x=>`<option${x===s?' selected':''}>${x}</option>`).join('');
-return `<div class="task go${s==='Fait'?' done':''}" data-o="${o.k[0]==='x'?'x':'p'}:${o.k}"><div><div class="tt"><span class="tag">${esc(tag)}</span>${esc(title)}</div><small>${esc(note||'')}${link?` · <a href="${esc(link)}" target="_blank" rel="noopener" style="color:var(--sky)">dossier de la séance</a>`:''}</small></div><select class="stsel ${chip(s)}" data-k="${o.k}" aria-label="Statut">${opts}</select></div>`}
-function visible(o,m){if(o.p!==undefined)return o.p===m;if(m==='Tous')return o.team&&!o.m.length;return o.m.includes(m)||(o.team&&!o.m.length)}
-function render(){
- let open=0;
- document.querySelectorAll('.subp').forEach(sp=>{const m=sp.dataset.p;let h='',n=0;
-  OB.plan.forEach(p=>{if(!visible(p,m))return;const s=st(p);if(s==='Fait'&&!ov[p.k])return;const own=p.m.includes(m);h+=row(p,p.s+(own||m==='Tous'?'':' · équipe'),p.a,p.r,OB.sea[p.s]);if(s!=='Fait')n++});
-  OB.extra.forEach(x=>{if(!visible(x,m))return;const s=st(x);if(s==='Fait'&&!ov[x.k])return;h+=row(x,'ajout',x.t,x.n);if(s!=='Fait')n++});
-  sp.querySelector('.tb').innerHTML=h||'<small>Rien d\'ouvert.</small>';sp.querySelector('.cn').textContent=`(${n} à traiter)`});
- OB.plan.forEach(p=>{if(st(p)!=='Fait')open++});OB.extra.forEach(x=>{if(st(x)!=='Fait')open++});
- const tb=document.querySelector('.tabs button[data-t="afaire"]');if(tb)tb.textContent=`À faire (${open})`;
- const c=counts(),na=OB.plan.length,pct=Math.round(c['Fait']/na*100);
- const kp=document.getElementById('k-pct');if(kp){kp.dataset.n=pct;kp.textContent=pct+'%'}
- const ks=document.getElementById('k-pcts');if(ks)ks.textContent=`du plan réalisé (${c['Fait']} actions sur ${na})`;
- document.querySelectorAll('.tr').forEach(t=>{const s=t.dataset.s,rs=OB.plan.filter(p=>p.s===s),T=rs.length,n=k=>rs.filter(p=>st(p)===k).length;
-  const w=[['f','Fait'],['p','Préparé'],['c','En cours'],['t','À faire']];w.forEach(([cl,k])=>{const i=t.querySelector('i.'+cl);if(i){i.dataset.w=(n(k)/T*100).toFixed(1);i.style.width=i.dataset.w+'%'}});t.querySelector('b').textContent=`${n('Fait')}/${T}`});
- const ty=document.getElementById('type');if(ty){const l=JSON.parse(ty.dataset.l);l[1]=`${c['Fait']} actions faites, ${c['En cours']} en cours, ${c['À faire']} à faire.`+(c['Préparé']?` ${c['Préparé']} préparées.`:'');ty.dataset.l=JSON.stringify(l)}
-}
-document.addEventListener('change',e=>{const s=e.target.closest('.stsel');if(!s)return;const k=s.dataset.k,o=OB.plan.find(p=>p.k===k)||OB.extra.find(x=>x.k===k);ov[k]=s.value;if(o&&o.st===s.value)delete ov[k];save();render();msg('Statut modifié sur cet appareil. Exportez l\'Excel pour le conserver.')});
-function msg(t){const m=document.getElementById('xl-msg');if(m)m.textContent=t}
-function lib(){return window.XLSX?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=()=>ko(new Error('Bibliothèque Excel non chargée'));document.head.appendChild(s)})}
-const norm=s=>String(s||'').trim();
-function stat(v){v=norm(v);const m=OKS.find(x=>x.toLowerCase()===v.toLowerCase());return m||null}
-document.getElementById('xl-in').onclick=()=>document.getElementById('xl-file').click();
-document.getElementById('xl-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await lib();const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
- let nP=0,nX=0,added=0;const P=wb.Sheets['Plan'],X=wb.Sheets['Tâches'];
- if(P)XLSX.utils.sheet_to_json(P,{defval:''}).forEach(r=>{const o=OB.plan.find(p=>p.s===norm(r['Séance'])&&p.a.trim()===norm(r['Action concrète']));const s=stat(r['Statut']);if(o&&s){if(s!==o.st)ov[o.k]=s;else delete ov[o.k];nP++}});
- if(X)XLSX.utils.sheet_to_json(X,{defval:''}).forEach(r=>{const t=norm(r['Tâche']);if(!t)return;let o=OB.extra.find(x=>x.t.trim()===t&&x.p===norm(r['Personne']));const s=stat(r['Statut'])||'À faire';
-  if(!o){o={k:'x'+OB.extra.length,p:norm(r['Personne'])||'Tous',t,st:'À faire',n:norm(r['Note'])};OB.extra.push(o);added++}if(s!==o.st)ov[o.k]=s;else delete ov[o.k];nX++});
- save();render();msg(`Import terminé : ${nP} actions du plan et ${nX} tâches lues${added?`, ${added} nouvelle(s)`:''}.`)}catch(err){msg('Import impossible : '+err.message)}e.target.value=''};
-document.getElementById('xl-out').onclick=async()=>{try{await lib();const wb=XLSX.utils.book_new();
- const P=OB.plan.map(p=>({'Séance':p.s,'Créneau (min)':p.c,'Qui':p.q,'Action concrète':p.a,'Production':p.pr,'Statut':st(p),'Résultat constaté':p.r,'Fait le':st(p)==='Fait'?(p.f||''):''}));
- const X=OB.extra.map(x=>({'Personne':x.p,'Tâche':x.t,'Statut':st(x),'Note':x.n}));
- XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(P),'Plan');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(X),'Tâches');
- XLSX.writeFile(wb,'plan_BeONE_statuts.xlsx');msg('Fichier exporté. Pour publier ces statuts, déposez-le dans data/plan.xlsx du dépôt.')}catch(err){msg('Export impossible : '+err.message)}};
-document.getElementById('xl-reset').onclick=()=>{ov={};save();render();msg('Retour à la version publiée.')};
-render();
+// ---- listes À faire / Historique : filtres par personne, séance, regroupement ----
+(()=>{const OB=window.OB;if(!OB)return;
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const codeRe=new RegExp('\\b('+Object.keys(OB.codes).filter(k=>OB.codes[k]).join('|').replace(/\./g,'\\.')+')\\b','g');
+window.linkify=t=>esc(t).replace(codeRe,(m)=>`<a href="${esc(OB.codes[m])}" target="_blank" rel="noopener" class="cl">${m}</a>`);
+const fr=d=>{if(!d)return'';const m=d.match(/^(\d{4})-(\d\d)-(\d\d)(?: (\d\d:\d\d))?/);return m?`${m[3]}/${m[2]}${m[4]?' '+m[4]:''}`:d};
+const JOURS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+const dayLabel=d=>{if(!d)return'Date non renseignée';const m=d.slice(0,10).split('-').map(Number);const dt=new Date(m[0],m[1]-1,m[2]);return `${JOURS[dt.getDay()]} ${m[2]} ${MOIS[m[1]-1]} ${m[0]}`};
+const person=p=>`<span class="pt" style="--c:${OB.col[p]||'#94a3b8'}">${esc(p)}</span>`;
+const chip=s=>`<span class="chip ${s==='À faire'?'ko':s==='Préparé'?'info':s==='Fait'?'ok':'warn'}">${esc(s)}</span>`;
+const who=x=>x.m.length?x.m:(x.team?['Équipe']:[x.q]);
+function vis(x,w,pid){if(pid==='open'&&(x.st==='Fait'||x.t==='h'))return false;if(pid==='done'&&x.st!=='Fait')return false;if(w==='Tous')return true;return x.m.includes(w)||(x.team&&!x.m.length)}
+function row(x){const ps=who(x).map(person).join('');const dt=x.st==='Fait'&&x.f?`<span class="dt">${fr(x.f)}</span>`:'';const note=x.t==='h'?'':x.r;
+ return `<div class="task go${x.st==='Fait'?' done':''}" data-o="${x.t==='h'?'h:'+x.k.slice(1):x.t+':'+x.k}"><div><div class="tt"><span class="tag">${esc(x.s)}</span>${ps}${dt}${esc(x.a)}</div>${note?`<small>${window.linkify(note.length>170?note.slice(0,170)+'…':note)}</small>`:''}</div>${chip(x.st)}</div>`}
+function render(f){const pid=f.dataset.pid,st=f._s||(f._s={w:'Tous',s:'Toutes',g:'s'});
+ const base=OB.items.filter(x=>vis(x,st.w,pid)),all=OB.items.filter(x=>(pid==='open'?x.t!=='h':true)&&(st.w==='Tous'||x.m.includes(st.w)||(x.team&&!x.m.length)));
+ const chips=['Toutes',...OB.seances].map(s=>{const tot=all.filter(x=>s==='Toutes'||x.s===s),dn=tot.filter(x=>x.st==='Fait').length;if(s!=='Toutes'&&!tot.length)return'';
+  const lab=pid==='open'?`${tot.length-dn}`:`${dn}`;return `<button data-s="${esc(s)}" class="${st.s===s?'on':''}">${esc(s)} <b>${lab}</b>${tot.length?`<i style="--p:${Math.round(dn/tot.length*100)}%"></i>`:''}</button>`}).join('');
+ f.querySelector('[data-chips]').innerHTML=chips;
+ const items=base.filter(x=>st.s==='Toutes'||x.s===st.s);
+ const key=st.g==='s'?x=>x.s:st.g==='d'?x=>x.f?x.f.slice(0,10):'':x=>who(x)[0];
+ const groups=new Map();items.forEach(x=>{const k=key(x);(groups.get(k)||groups.set(k,[]).get(k)).push(x)});
+ let ks=[...groups.keys()];if(st.g==='s')ks.sort((a,b)=>OB.seances.indexOf(a)-OB.seances.indexOf(b));else if(st.g==='d')ks.sort().reverse();
+ const lab=k=>st.g==='d'?dayLabel(k):k;
+ let h='';ks.forEach(k=>{let its=groups.get(k);if(pid==='done')its=its.slice().sort((a,b)=>(b.f||'').localeCompare(a.f||''));
+  h+=`<div class="gh">${esc(lab(k))} <span>${its.length}</span></div>`+its.map(row).join('')});
+ f.querySelector('[data-lst]').innerHTML=h||`<div class="empty">${pid==='open'?'Plus rien à faire pour ce filtre.':'Rien de fait pour ce filtre.'}</div>`;
+ const n=items.length;f.querySelector('[data-cnt]').textContent=pid==='open'?`${n} à faire`:`${n} élément${n>1?'s':''} fait${n>1?'s':''}`;
+ let L=f.querySelector('.drv');if(L)L.remove();
+ if(st.w!=='Tous'){const ls=(OB.liens||[]).filter(l=>l.personne===st.w||l.personne==='Tous');if(ls.length){L=document.createElement('div');L.className='card drv';L.innerHTML=`<strong>Liens Drive utiles pour ${esc(st.w)}</strong><div class="lk">`+ls.map(l=>`<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('')+'</div>';f.appendChild(L)}}}
+document.querySelectorAll('.flt').forEach(f=>{render(f);
+ f.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const st=f._s;
+  if(b.dataset.w){st.w=b.dataset.w;st.s='Toutes';f.querySelectorAll('.sub button').forEach(x=>x.classList.toggle('on',x===b))}
+  else if(b.dataset.s)st.s=b.dataset.s;
+  else if(b.dataset.g){st.g=b.dataset.g;f.querySelectorAll('.grp button').forEach(x=>x.classList.toggle('on',x===b))}
+  else return;render(f)})});
 })();
-
-// mise à jour automatique toutes les 5 minutes (contenu publié depuis l'Excel)
-(()=>{const g=()=>{const m=document.querySelector('meta[name="gen"]');return m?m.content:''};const start=g();
-const note=t=>{const m=document.getElementById('xl-msg');if(m)m.textContent=t};
-setInterval(async()=>{try{const r=await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<meta name="gen" content="([^"]*)"/);
- if(m&&m[1]!==start){let loc=false;try{loc=Object.keys(JSON.parse(localStorage.getItem('ob_st2')||'{}')).length>0}catch(e){}
-  if(loc)note('Une nouvelle version est publiée. Rechargez la page après avoir exporté vos changements.');else location.reload()}}catch(e){}},300000)})();
 // ---- fiches détaillées : tout est cliquable ----
 (()=>{const OB=window.OB;if(!OB)return;const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const dr=document.createElement('div');dr.id='dr';dr.innerHTML='<div class="drb"></div><aside class="drp" role="dialog" aria-modal="true" aria-label="Détail"><button class="drx" aria-label="Fermer">×</button><div class="drc"></div></aside>';document.body.appendChild(dr);
 const close=()=>dr.classList.remove('on');dr.querySelector('.drb').onclick=close;dr.querySelector('.drx').onclick=close;addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 const L={};const row=(k,v)=>v?`<div class="df"><span>${k}</span><div>${v}</div></div>`:'';
 const chip=s=>`<span class="chip ${s==='À faire'?'ko':s==='Préparé'?'info':s==='Fait'?'ok':'warn'}">${esc(s)}</span>`;
-const stOf=o=>{let ov={};try{ov=JSON.parse(localStorage.getItem('ob_st2')||'{}')}catch(e){}return ov[o.k]||o.st};
+const stOf=o=>o.st;
 const fr=d=>{if(!d)return'';const m=d.match(/^(\d{4})-(\d\d)-(\d\d)(?: (\d\d:\d\d))?/);return m?`${m[3]}/${m[2]}/${m[1]}${m[4]?' à '+m[4]:''}`:d};
 const dossier=s=>OB.sea[s]?`<a href="${esc(OB.sea[s])}" target="_blank" rel="noopener">Dossier Drive de la séance ${esc(s.replace('S',''))}</a>`:'';
 function open(h){dr.querySelector('.drc').innerHTML=h;dr.classList.add('on');dr.querySelector('.drp').scrollTop=0}
-function plan(k){const p=OB.plan.find(x=>x.k===k);if(!p)return;const s=stOf(p);
- open(`<small class="drk">${esc(p.s)}${p.c?' · '+esc(p.c)+' min':''}</small><h3>${esc(p.a)}</h3>${chip(s)}`+row('Qui',esc(p.q))+row('Production attendue',esc(p.pr))+row('Point de départ',esc(p.d))+row('Critère de fin',esc(p.cr))+row('Résultat constaté',esc(p.r))+(s==='Fait'?row('Fait le',fr(p.f)||'date non renseignée'):'')+row('Dossier',dossier(p.s)))}
-function extra(k){const x=OB.extra.find(y=>y.k===k);if(!x)return;open(`<small class="drk">Tâche ajoutée · ${esc(x.p)}</small><h3>${esc(x.t)}</h3>${chip(stOf(x))}`+row('Note',esc(x.n)))}
-function seance(s){const rs=OB.plan.filter(p=>p.s===s);open(`<small class="drk">Avancement</small><h3>${esc(s)}</h3>`+row('Dossier',dossier(s))+`<div class="drl">`+rs.map(p=>`<div class="drr go" data-o="p:${p.k}">${chip(stOf(p))}<div><b>${esc(p.q)}</b> ${esc(p.a)}</div></div>`).join('')+`</div>`)}
-function src(t){const r=OB.src.find(x=>x.titre===t);if(!r)return;open(`<small class="drk">${esc(r.type)} · ${esc(r.theme)}</small><h3>${esc(r.titre)}</h3>`+row('Auteurs',esc(r.auteurs))+row('Année',esc(r.annee))+row('Publié par le projet',r.publication_projet==='oui'?'Oui':'Non')+row('Lecture',esc(r.lecture))+row('Référent',esc(r.referent)))}
-function conf(c){const r=OB.conf.find(x=>x.controle===c);if(!r)return;const rel=OB.plan.filter(p=>p.r.toLowerCase().includes(c.toLowerCase().split(' ')[0])).slice(0,4);
- open(`<small class="drk">Contrôle de conformité</small><h3>${esc(r.controle)}</h3><span class="chip ${({'Présent':'ok','Partiel':'warn','Absent':'ko','Ouvert':'ko','Constat':'info'})[r.statut]||'info'}">${esc(r.statut)}</span>`+row('Constat',esc(r.constat))+row('Source',esc(r.source))+row('Référent',esc(r.referent))+(rel.length?row('Actions liées',rel.map(p=>`<a href="#" class="go" data-o="p:${p.k}">${esc(p.s)} · ${esc(p.a.slice(0,70))}</a>`).join('<br>')):''))}
-function histo(i){const h=OB.hist[i];if(!h)return;open(`<small class="drk">Historique · ${esc(h.contexte)}</small><h3>${esc(h.fait)}</h3>`+row('Qui',esc(h.qui))+row('Quand',fr(h.quand)))}
+function plan(k){const p=OB.items.find(x=>x.k===k);if(!p)return;const s=p.st;
+ open(`<small class="drk">${esc(p.s)}${p.c?' · '+esc(p.c)+' min':''}</small><h3>${esc(p.a)}</h3>${chip(s)}`+row('Qui',esc(p.q))+row('Production attendue',esc(p.pr))+row('Point de départ',esc(p.d))+row('Critère de fin',esc(p.cr))+row('Résultat constaté',linkify(p.r))+(s==='Fait'?row('Fait le',fr(p.f)||'date non renseignée'):'')+row('Dossier',dossier(p.s)))}
+function extra(k){const x=OB.items.find(y=>y.k===k);if(!x)return;open(`<small class="drk">Tâche ajoutée · ${esc(x.q)}</small><h3>${esc(x.a)}</h3>${chip(x.st)}`+row('Note',linkify(x.r))+(x.st==='Fait'?row('Fait le',fr(x.f)):''))}
+function seance(s){const rs=OB.items.filter(p=>p.s===s&&p.t==='p');open(`<small class="drk">Avancement</small><h3>${esc(s)} · ${rs.filter(p=>p.st==='Fait').length}/${rs.length} faites</h3>`+row('Dossier',dossier(s))+`<div class="drl">`+rs.map(p=>`<div class="drr go" data-o="p:${p.k}">${chip(p.st)}<div><b>${esc(p.q)}</b> ${esc(p.a)}</div></div>`).join('')+`</div>`)}
+function src(t){const r=OB.src.find(x=>x.titre===t);if(!r)return;open(`<small class="drk">${esc(r.type)} · ${esc(r.theme)}</small><h3>${esc(r.titre)}</h3>`+row('Auteurs',esc(r.auteurs))+row('Année',esc(r.annee))+row('Publié par le projet',r.publication_projet==='oui'?'Oui':'Non')+row('Lecture',esc(r.lecture))+row('Référent',esc(r.referent))+(r.url?row('Lien',`<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>`):''))}
+function conf(c){const r=OB.conf.find(x=>x.controle===c);if(!r)return;const rel=OB.items.filter(p=>p.t==='p'&&p.r.toLowerCase().includes(c.toLowerCase().split(' ')[0])).slice(0,4);
+ open(`<small class="drk">Contrôle de conformité</small><h3>${esc(r.controle)}</h3><span class="chip ${({'Présent':'ok','Partiel':'warn','Absent':'ko','Ouvert':'ko','Constat':'info'})[r.statut]||'info'}">${esc(r.statut)}</span>`+row('Constat',esc(r.constat))+row('Source',linkify(r.source))+row('Référent',esc(r.referent))+(rel.length?row('Actions liées',rel.map(p=>`<a href="#" class="go" data-o="p:${p.k}">${esc(p.s)} · ${esc(p.a.slice(0,70))}</a>`).join('<br>')):''))}
+function histo(i){const h=OB.items.find(x=>x.k==='h'+i);if(!h)return;open(`<small class="drk">Suivi · ${esc(h.r)}</small><h3>${esc(h.a)}</h3>`+row('Qui',esc(h.q))+row('Quand',fr(h.f)))}
 function go(o){const [t,k]=[o.slice(0,o.indexOf(':')),o.slice(o.indexOf(':')+1)];({p:plan,x:extra,t:seance,s:src,c:conf,h:histo})[t]&&({p:plan,x:extra,t:seance,s:src,c:conf,h:histo})[t](k)}
 document.addEventListener('click',e=>{
  if(e.target.closest('select,button,input,.drp .df a,.lk a'))return;
@@ -120,3 +104,7 @@ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.tar
 window.OBdetail={mark:()=>{document.querySelectorAll('[data-o],[data-go],[data-person]').forEach(x=>{x.tabIndex=0;x.setAttribute('role','button')})}};
 OBdetail.mark();new MutationObserver(OBdetail.mark).observe(document.body,{childList:true,subtree:true});
 })();
+
+// mise à jour automatique toutes les 5 minutes (contenu publié depuis l'Excel du Drive)
+(()=>{const g=()=>{const m=document.querySelector('meta[name="gen"]');return m?m.content:''};const start=g();
+setInterval(async()=>{try{const r=await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<meta name="gen" content="([^"]*)"/);if(m&&m[1]!==start)location.reload()}catch(e){}},300000)})();
