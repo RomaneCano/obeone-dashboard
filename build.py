@@ -213,6 +213,24 @@ nopen = sum(1 for x in ITEMS if x['t'] != 'h' and x['st'] != 'Fait')
 ndone = sum(1 for x in ITEMS if x['st'] == 'Fait')
 OBJ = json.dumps(OB, ensure_ascii=False).replace('</', '<\\/')
 
+
+# ---------- PARCOURS ----------
+der = rd('deroule.csv')
+SEA_T = {'S1': 'Séance 1 : découvrir le projet', 'S2': "Séance 2 : schéma d'architecture", 'S3': 'Séance 3 : lire les publications', 'S4': 'Séance 4 : première analyse critique',
+         'S5': 'Séance 5 : seconde analyse critique', 'S6': 'Séance 6 : pistes et plan du rapport', 'Finalisation': 'Finalisation : vérifications et rendu'}
+def whochips(q):
+    names = [n for n in ROLES if n in q]
+    return ''.join(f'<span class="wc" style="--c:{COL[n]}">{n}</span>' for n in names) or f'<span class="wc" style="--c:#2dd4bf">{e(q)}</span>'
+pf_btn = ''.join(f'<button data-pp="{p}" style="--c:{COL.get(p, "#2dd4bf")}" class="{"on" if i == 0 else ""}">{"Tout le monde" if p == "Tous" else p}</button>' for i, p in enumerate(['Tous'] + list(ROLES)))
+parc = ('<p class="fi">Notre travail dans l\'ordre où il a été fait. Pour chaque étape : qui, quand, comment, pourquoi et résultat. Clique sur une étape pour la déplier.</p>'
+        f'<div class="sub pf">{pf_btn}</div><div class="pcl">')
+for s_ in dict.fromkeys(r['seance'] for r in der):
+    parc += f'<h3 class="ph">{e(SEA_T.get(s_, s_))}</h3>'
+    for r in [x for x in der if x['seance'] == s_]:
+        parc += (f'<details class="pc" data-who="{e(r["qui"])}"><summary><span class="wh">{whochips(r["qui"])}</span><b>{e(r["quoi"])}</b><small>{e(r["quand"])}</small></summary>'
+                 f'<div class="pb"><p><i>Comment</i>{e(r["comment"])}</p><p><i>Pourquoi</i>{e(r["pourquoi"])}</p><p><i>Résultat</i>{e(r["resultat"])}</p></div></details>')
+parc += '</div>'
+
 # ---------- DRIVE ----------
 cats = collections.OrderedDict()
 for l in liens:
@@ -221,7 +239,7 @@ drive_p = '<div class="grid two">' + ''.join(f'<div class="card"><strong>{e(c)}<
 
 logo = (R/'docs'/'logo.svg').read_text(encoding='utf-8')
 now = datetime.datetime.now(datetime.timezone.utc).strftime('%d/%m/%Y à %H:%M UTC')
-TABS = [('resume', 'Résumé', resume), ('equipe', 'Équipe', equipe), ('biblio', 'Bibliothèque', biblio), ('beone', 'Données BeONE', beone_p),
+TABS = [('resume', 'Résumé', resume), ('parcours', 'Parcours', parc), ('equipe', 'Équipe', equipe), ('biblio', 'Bibliothèque', biblio), ('beone', 'Données BeONE', beone_p),
         ('conf', 'Conformité', conf_p), ('afaire', f'À faire ({nopen})', afaire_p), ('histo', f'Historique ({ndone})', hist_p), ('drive', 'Liens Drive', drive_p)]
 nav = ''.join(f'<button data-t="{i}">{t}</button>' for i, t, _ in TABS)
 panels = ''.join(f'<section class="panel" id="p-{i}">{b}</section>' for i, _, b in TABS)

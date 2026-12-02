@@ -108,3 +108,9 @@ OBdetail.mark();new MutationObserver(OBdetail.mark).observe(document.body,{child
 // mise à jour automatique toutes les 5 minutes (contenu publié depuis l'Excel du Drive)
 (()=>{const g=()=>{const m=document.querySelector('meta[name="gen"]');return m?m.content:''};const start=g();
 setInterval(async()=>{try{const r=await fetch(location.pathname+'?t='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/<meta name="gen" content="([^"]*)"/);if(m&&m[1]!==start)location.reload()}catch(e){}},300000)})();
+
+(function(){const pf=document.querySelector('.pf');if(!pf)return;
+ pf.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const n=b.dataset.pp;
+  pf.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pc').forEach(c=>{const w=c.dataset.who;c.style.display=(n==='Tous'||w.includes(n)||/Tous|Chacun/.test(w))?'':'none'});
+  document.querySelectorAll('.ph').forEach(h=>{let el=h.nextElementSibling,any=false;while(el&&!el.classList.contains('ph')){if(el.style.display!=='none')any=true;el=el.nextElementSibling}h.style.display=any?'':'none'})})})();
