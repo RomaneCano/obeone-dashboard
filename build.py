@@ -222,7 +222,7 @@ def whochips(q):
     names = [n for n in ROLES if n in q]
     return ''.join(f'<span class="wc" style="--c:{COL[n]}">{n}</span>' for n in names) or f'<span class="wc" style="--c:#2dd4bf">{e(q)}</span>'
 pf_btn = ''.join(f'<button data-pp="{p}" style="--c:{COL.get(p, "#2dd4bf")}" class="{"on" if i == 0 else ""}">{"Tout le monde" if p == "Tous" else p}</button>' for i, p in enumerate(['Tous'] + list(ROLES)))
-parc = ('<p class="fi">Notre travail dans l\'ordre où il a été fait. Pour chaque étape : qui, quand, comment, pourquoi et résultat. Clique sur une étape pour la déplier.</p>'
+parc = ('<p class="fi">Notre travail dans l\'ordre où il a été fait. Pour chaque étape : qui, quand, comment, pourquoi et résultat. Clique sur une étape pour la déplier.</p><p class="fi"><b>Calendrier réel :</b> séances 1 et 2 déjà tenues, séance 3 le mercredi 2 décembre, séances 4 et 5 le jeudi 3 décembre, séance 6 le lundi 7 décembre, puis la présentation (2 h de plus). Ce qui concerne les séances à venir est préparé en avance.</p>'
         f'<div class="sub pf">{pf_btn}</div><div class="pcl">')
 for s_ in dict.fromkeys(r['seance'] for r in der):
     parc += f'<h3 class="ph">{e(SEA_T.get(s_, s_))}</h3>'
