@@ -154,14 +154,14 @@ beone_p = f'''<div class="card flow"><svg viewBox="0 0 900 200">
 <div class="card"><strong>Dépôts publics ENA</strong><div class="tags" style="justify-content:flex-start;margin-top:12px;--c:#38bdf8">{enas}</div><br><b style="font-size:30px" data-n="{iso}">0</b> <span style="color:var(--mut)">isolats publiés</span></div></div>'''
 
 # ---------- CONFORMITÉ ----------
-chip = {'Présent': 'ok', 'Partiel': 'warn', 'Existe, non lu': 'warn', 'Absent': 'ko', 'Ouvert': 'ko', 'Constat': 'info'}
+chip = {'Présent': 'ok', 'Partiel': 'warn', 'Absent': 'ko', 'Ouvert': 'ko', 'Constat': 'info'}
 icon = {'ok': '✓', 'warn': '!', 'ko': '✕', 'info': 'i'}
-LV = {'Présent': 100, 'Partiel': 55, 'Existe, non lu': 35, 'Constat': 70, 'Absent': 8, 'Ouvert': 8}
+LV = {'Présent': 100, 'Partiel': 55, 'Constat': 70, 'Absent': 8, 'Ouvert': 8}
 order = {'ko': 0, 'warn': 1, 'info': 2, 'ok': 3}
 conf_sorted = sorted(conf, key=lambda r: order.get(chip.get(r['statut'], 'info'), 2))
 cnt = collections.Counter(chip.get(r['statut'], 'info') for r in conf)
 seg = ''.join(f'<i class="{k}" data-w="{cnt[k] / len(conf) * 100:.1f}"></i>' for k in ('ok', 'info', 'warn', 'ko'))
-lab = {'ok': 'couvert', 'info': 'constat', 'warn': 'partiel ou non lu', 'ko': 'ouvert ou absent'}
+lab = {'ok': 'couvert', 'info': 'constat', 'warn': 'partiel', 'ko': 'ouvert ou absent'}
 legend = ''.join(f'<span class="{k}"><b>{cnt[k]}</b> {lab[k]}</span>' for k in ('ok', 'info', 'warn', 'ko'))
 rows_c = ''.join(f'<div class="cr {chip.get(r["statut"],"info")} go" data-o="c:{e(r["controle"])}"><div class="crl"><span class="chip {chip.get(r["statut"],"info")}">{e(r["statut"])}</span><small>{e(r["referent"])}</small></div><div class="crb"><h4>{e(r["controle"])}</h4><p>{e(r["constat"])}</p><div class="mt"><i data-w="{LV.get(r["statut"],50)}"></i></div><small>{e(r["source"])}</small></div></div>' for r in conf_sorted)
 conf_p = f'<div class="card"><strong>État des huit contrôles de conformité</strong><div class="cseg">{seg}</div><div class="cleg">{legend}</div></div><div class="crs">{rows_c}</div>'
